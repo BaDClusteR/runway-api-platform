@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.0.1
+
+### Fixed
+
+- **The endpoints of a decorated service.** A service with the `api_endpoint_collection` tag that has a decorator
+  (`decorates:`) failed every call of its endpoints with `ServiceDecoratorCallException` ("Cannot call decorator
+  service …"): since 2.0.0 the endpoint belongs to the class of the service (the decorator), and the controller asked
+  the container for the decorator itself. The endpoints are called via the name of the tagged service now, so they are
+  the methods of the decorator called via the decorated service.
+- **The prefix of a subclass without `#[Api\Prefix]`** is the one of the nearest parent class with it (the class
+  attributes are not inherited). E.g. the endpoints of a decorator kept their paths without the prefix, and a path
+  like `{name}` caught the requests of the other endpoints. A subclass with its own prefix (one abstract class for
+  several prefixes) is not changed.
+
+### Added
+
+- `ApiEndpointDTO::$service`: the name of the container service the endpoint is called via (empty: the one named after
+  the class), `withService()` and `getServiceName()`. A string key of the `$endpointServices` of `EndpointsProvider`
+  is the name of the service.
+
 ## 2.0.0
 
 The changes since 1.0.3. The upgrade steps are in [Breaking changes](#breaking-changes).
