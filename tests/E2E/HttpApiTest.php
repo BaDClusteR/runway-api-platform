@@ -153,7 +153,7 @@ class HttpApiTest extends TestCase {
         $spec = $response->getJson();
         self::assertIsArray($spec);
         self::assertSame('3.0.0', self::at($spec, 'openapi'));
-        self::assertSame('2.0.0', self::at($spec, 'info', 'version'));
+        self::assertSame('2.0.1', self::at($spec, 'info', 'version'));
         self::assertArrayHasKey('/api/chats/{chatId}/chunks/{index}', self::arrayAt($spec, 'paths'));
         self::assertArrayHasKey('/api/auth/login', self::arrayAt($spec, 'paths'));
         self::assertArrayNotHasKey('/api/schema', self::arrayAt($spec, 'paths'));

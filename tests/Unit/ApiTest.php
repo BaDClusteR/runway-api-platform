@@ -17,6 +17,8 @@ use ApiPlatform\Exception\AuthorizationRequiredException;
 use ApiPlatform\Exception\BadRequestException;
 use ApiPlatform\Exception\InternalErrorException;
 use ApiPlatform\Tests\Fixture\ChatEndpoints;
+use ApiPlatform\Tests\Fixture\GreetingEndpoints;
+use ApiPlatform\Tests\Fixture\LoudGreetingEndpoints;
 use ApiPlatform\Tests\Fixture\MiscEndpoints;
 use ApiPlatform\Tests\Fixture\ResultDTO;
 use ApiPlatform\Tests\Fixture\ScalarEndpoints;
@@ -25,6 +27,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Runway\Request\Request;
 use Runway\Router\Compiler\RouteCompiler;
+use Runway\Service\Exception\ServiceDecoratorCallException;
 
 /**
  * The access, the arguments and the call of an endpoint (the endpoints of the fixtures, see tests/Fixture).
@@ -216,6 +219,27 @@ class ApiTest extends TestCase {
         );
 
         $this->api($this->auth(false, false))->execute($this->endpoint('scalar', ScalarEndpoints::class), $this->request());
+    }
+
+    /**
+     * The endpoint of a decorator is called via the decorated service (see tests/config/endpoints.yaml).
+     */
+    public function testEndpointIsCalledViaService(): void {
+        $response = $this->api($this->auth(false, false))->execute(
+            $this->endpoint('greet', LoudGreetingEndpoints::class)->withService(GreetingEndpoints::class),
+            new ApiRequestDTO('GET', ['name' => 'Bob'], [], [])
+        );
+
+        self::assertEquals(new ResultDTO(['greeting' => 'HELLO, BOB!']), $response->data);
+    }
+
+    public function testDecoratorCannotBeCalledDirectly(): void {
+        $this->expectException(ServiceDecoratorCallException::class);
+
+        $this->api($this->auth(false, false))->execute(
+            $this->endpoint('greet', LoudGreetingEndpoints::class),
+            new ApiRequestDTO('GET', ['name' => 'Bob'], [], [])
+        );
     }
 
     public function testVersion(): void {

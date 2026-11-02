@@ -54,8 +54,9 @@ class EndpointsProvider implements IEndpointsProvider {
     protected ?array $endpoints = null;
 
     /**
-     * @param array<object|string>|null $endpointServices The services or the class names. By default, the services
-     *                                                    with the API_ENDPOINT_TAG_NAME tag.
+     * @param array<object|string>|null $endpointServices The services or the class names; a string key is the name of
+     *                                                    the container service the endpoints are called via. By
+     *                                                    default, the services with the API_ENDPOINT_TAG_NAME tag.
      */
     public function __construct(
         protected IRouteCompiler $routeCompiler,
@@ -79,8 +80,12 @@ class EndpointsProvider implements IEndpointsProvider {
         if ($this->endpoints === null) {
             $endpoints = [];
 
-            foreach ($this->getEndpointServices() as $service) {
+            foreach ($this->getEndpointServices() as $serviceName => $service) {
                 foreach ($this->getClassEndpoints($service) as $endpoint) {
+                    if (is_string($serviceName)) {
+                        $endpoint = $endpoint->withService($serviceName);
+                    }
+
                     $endpoints[$endpoint->routeName] = $endpoint;
                 }
             }
@@ -92,13 +97,42 @@ class EndpointsProvider implements IEndpointsProvider {
     }
 
     /**
-     * @return array<object|string>
+     * @return array<object|string> A string key is the name of the service.
      */
     protected function getEndpointServices(): array {
-        return $this->endpointServices ??= array_values(array_filter(
-            Container::getInstance()->getServicesByTag(static::API_ENDPOINT_TAG_NAME),
-            is_object(...)
-        ));
+        return $this->endpointServices ??= $this->getTaggedServices();
+    }
+
+    /**
+     * The services with the API_ENDPOINT_TAG_NAME tag by their names, in the order of Container::getServicesByTag()
+     * (by the tag priority). The name is needed to call the endpoints: the class of a decorated service is the one of
+     * its decorator, and a decorator cannot be called directly.
+     *
+     * @return array<string, object>
+     */
+    protected function getTaggedServices(): array {
+        $container = Container::getInstance();
+        $priorities = [];
+
+        foreach ($container->getServiceTagsByName(static::API_ENDPOINT_TAG_NAME) as $tag) {
+            $priority = $tag['extra']['priority'] ?? 0;
+            $priorities[$tag['serviceName']] ??= is_numeric($priority) ? (int)$priority : 0;
+        }
+
+        // The sorting is stable: the services with the same priority keep the declaration order.
+        asort($priorities);
+
+        $services = [];
+
+        foreach (array_keys($priorities) as $serviceName) {
+            $service = $container->getService((string)$serviceName);
+
+            if (is_object($service)) {
+                $services[(string)$serviceName] = $service;
+            }
+        }
+
+        return $services;
     }
 
     /**
@@ -136,12 +170,21 @@ class EndpointsProvider implements IEndpointsProvider {
     }
 
     /**
+     * The prefix of the class or, if it has none, of the nearest parent class with one: the attributes of a class are
+     * not inherited, and e.g. a decorator keeps the paths of the endpoints it decorates.
+     *
      * @param ReflectionClass<object> $class
      */
     protected function getClassPrefix(ReflectionClass $class): string {
-        $attribute = $class->getAttributes(Prefix::class)[0] ?? null;
+        for ($current = $class; $current !== false; $current = $current->getParentClass()) {
+            $attribute = $current->getAttributes(Prefix::class)[0] ?? null;
 
-        return $attribute ? $attribute->newInstance()->path : '';
+            if ($attribute !== null) {
+                return $attribute->newInstance()->path;
+            }
+        }
+
+        return '';
     }
 
     /**

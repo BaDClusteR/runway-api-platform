@@ -3,9 +3,19 @@ services:
     tags:
       - name: api_endpoint_collection
 
+  # The lower priority goes first.
   ApiPlatform\Tests\Fixture\MiscEndpoints:
     tags:
       - name: api_endpoint_collection
+        priority: -1
+
+  ApiPlatform\Tests\Fixture\GreetingEndpoints:
+    tags:
+      - name: api_endpoint_collection
+
+  # The endpoints of a decorator are called via the decorated service.
+  ApiPlatform\Tests\Fixture\LoudGreetingEndpoints:
+    decorates: ApiPlatform\Tests\Fixture\GreetingEndpoints
 
   # Not an endpoint collection: for the unit tests of the calls.
   ApiPlatform\Tests\Fixture\ScalarEndpoints:

@@ -139,6 +139,32 @@ class EndpointsProviderTest extends TestCase {
         self::assertCount(2, $endpoints);
     }
 
+    /**
+     * A string key is the name of the service: e.g. the decorated one, the class is the one of the decorator.
+     */
+    public function testServiceNames(): void {
+        $endpoints = new EndpointsProvider(
+            new RouteCompiler(),
+            ['greetings' => new Fixture\LoudGreetingEndpoints(), Fixture\ContactFolderEndpoints::class]
+        )->getApiEndpoints();
+
+        self::assertSame(
+            [
+                [Fixture\LoudGreetingEndpoints::class, 'greetings', 'greetings'],
+                [Fixture\ContactFolderEndpoints::class, '', Fixture\ContactFolderEndpoints::class],
+            ],
+            array_map(
+                static fn(ApiEndpointDTO $endpoint): array => [
+                    $endpoint->class,
+                    $endpoint->service,
+                    $endpoint->getServiceName(),
+                ],
+                $endpoints
+            )
+        );
+        self::assertSame('greetings/{name}', $endpoints[0]->path);
+    }
+
     public function testInheritedEndpointsBelongToSubclass(): void {
         $endpoints = new EndpointsProvider(
             new RouteCompiler(),

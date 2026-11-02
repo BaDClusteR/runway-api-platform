@@ -9,10 +9,12 @@ use ApiPlatform\Controller\Controller404Decorator;
 use ApiPlatform\Controller\ExceptionControllerDecorator;
 use ApiPlatform\Controller\IApiController;
 use ApiPlatform\Controller\MethodNotAllowedControllerDecorator;
+use ApiPlatform\Core\Provider\Endpoints\IEndpointsProvider;
 use ApiPlatform\Core\Singleton\Auth;
 use ApiPlatform\Core\Singleton\IAuth;
 use ApiPlatform\IApi;
 use ApiPlatform\OpenAPI\IOpenApiGenerator;
+use ApiPlatform\Tests\Fixture;
 use ApiPlatform\Tests\Support\ArrayPath;
 use PHPUnit\Framework\TestCase;
 use Runway\Controller\IController404;
@@ -49,10 +51,38 @@ class ContainerTest extends TestCase {
         );
     }
 
+    /**
+     * The tagged services by their names, by the tag priority (see tests/config/endpoints.yaml): the endpoints of a
+     * decorated service are the ones of its decorator, called via the decorated service.
+     */
+    public function testEndpointServices(): void {
+        $provider = Container::getInstance()->getService(IEndpointsProvider::class);
+        self::assertInstanceOf(IEndpointsProvider::class, $provider);
+
+        $services = [];
+
+        foreach ($provider->getApiEndpoints() as $endpoint) {
+            $services[$endpoint->class] ??= $endpoint->service;
+        }
+
+        self::assertSame(
+            [
+                Fixture\MiscEndpoints::class         => Fixture\MiscEndpoints::class,
+                Fixture\ChatEndpoints::class         => Fixture\ChatEndpoints::class,
+                Fixture\LoudGreetingEndpoints::class => Fixture\GreetingEndpoints::class,
+            ],
+            array_filter(
+                $services,
+                static fn(string $class): bool => str_starts_with($class, 'ApiPlatform\\Tests\\'),
+                ARRAY_FILTER_USE_KEY
+            )
+        );
+    }
+
     public function testVersion(): void {
         $api = Container::getInstance()->getService(IApi::class);
         self::assertInstanceOf(IApi::class, $api);
-        self::assertSame('2.0.0', $api->getVersion());
+        self::assertSame('2.0.1', $api->getVersion());
     }
 
     public function testSpecInfo(): void {
@@ -60,6 +90,6 @@ class ContainerTest extends TestCase {
         self::assertInstanceOf(IOpenApiGenerator::class, $generator);
         $spec = $generator->generateOpenApiSpec();
 
-        self::assertSame(['title' => 'API', 'description' => '', 'version' => '2.0.0'], self::at($spec, 'info'));
+        self::assertSame(['title' => 'API', 'description' => '', 'version' => '2.0.1'], self::at($spec, 'info'));
     }
 }

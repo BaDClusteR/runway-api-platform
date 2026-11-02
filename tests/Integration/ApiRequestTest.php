@@ -89,6 +89,8 @@ class ApiRequestTest extends TestCase {
             ],
             'query of POST'         => ['POST', '/api/chats/42/chunks?offset=8', ['chatId' => 42, 'offset' => 8]],
             'validated'             => ['POST', '/api/misc/validated?count=3', ['code' => 'abc', 'count' => 3], '{"code": "abc"}'],
+            // Called via the decorated service: a decorator cannot be called directly.
+            'decorated endpoints'   => ['GET', '/api/greetings/Bob', ['greeting' => 'HELLO, BOB!']],
         ];
     }
 

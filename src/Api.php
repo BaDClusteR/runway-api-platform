@@ -54,7 +54,7 @@ class Api implements IApi {
      * @throws InternalErrorException
      */
     protected function callEndpointMethod(ApiEndpointDTO $endpoint, array $parameters): ApiResponseDTO {
-        $endpointInstance = Container::getInstance()->getService($endpoint->class);
+        $endpointInstance = Container::getInstance()->getService($endpoint->getServiceName());
 
         $result = $endpointInstance->{$endpoint->method}(
             ...$this->buildEndpointMethodArguments($parameters)
